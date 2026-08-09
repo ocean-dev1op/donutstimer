@@ -25,11 +25,45 @@
       align-items: center;
     }
 
-    /* 画面の縦横どちらか小さい方に合わせて最大化するコンテナ */
+    /* 時間選択用プルダウンエリア */
+    .selector-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 2vh;
+      z-index: 10;
+    }
+
+    .time-select {
+      background-color: #1c1c1e;
+      color: #ff9f0a;
+      border: 1px solid #3a3a3c;
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: min(4vw, 18px);
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      text-align: center;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .time-select:focus {
+      border-color: #ff9f0a;
+    }
+
+    .select-label {
+      font-size: min(3.5vw, 16px);
+      color: #8e8e93;
+      font-weight: 500;
+    }
+
+    /* タイマー本体コンテナ */
     .timer-container {
       position: relative;
-      width: min(85vw, 85vh);
-      height: min(85vw, 85vh);
+      width: min(75vw, 75vh);
+      height: min(75vw, 75vh);
       display: flex;
       justify-content: center;
       align-items: center;
@@ -49,7 +83,7 @@
 
     .circle-progress {
       fill: none;
-      stroke: #ff9f0a; /* iPadタイマー特有のオレンジ */
+      stroke: #ff9f0a;
       stroke-width: 6;
       stroke-linecap: round;
       transition: stroke-dashoffset 0.1s linear;
@@ -57,24 +91,24 @@
 
     .timer-display {
       position: absolute;
-      font-size: min(20vw, 20vh); /* 文字サイズもダイナミックに拡大 */
+      font-size: min(18vw, 18vh);
       font-weight: 200;
       letter-spacing: -2px;
       font-variant-numeric: tabular-nums;
     }
 
     .controls {
-      margin-top: 4vh;
+      margin-top: 3vh;
       display: flex;
       gap: 5vw;
     }
 
     .btn {
-      width: min(18vw, 90px);
-      height: min(18vw, 90px);
+      width: min(16vw, 85px);
+      height: min(16vw, 85px);
       border-radius: 50%;
       border: none;
-      font-size: min(4.5vw, 20px);
+      font-size: min(4vw, 18px);
       font-weight: 600;
       cursor: pointer;
       display: flex;
@@ -94,6 +128,15 @@
 </head>
 <body>
 
+  <!-- プルダウン時間選択部 -->
+  <div class="selector-container">
+    <select id="minute-select" class="time-select"></select>
+    <span class="select-label">分</span>
+    
+    <select id="second-select" class="time-select"></select>
+    <span class="select-label">秒</span>
+  </div>
+
   <div class="timer-container">
     <svg class="timer-svg" viewBox="0 0 100 100">
       <circle class="circle-bg" cx="50" cy="50" r="45"></circle>
@@ -109,7 +152,7 @@
   </div>
 
   <script>
-    const totalSeconds = 300; // 初期設定値（5分）
+    let totalSeconds = 300;
     let remainingSeconds = totalSeconds;
     let timerId = null;
 
@@ -117,25 +160,61 @@
     const progress = document.getElementById('progress');
     const startBtn = document.getElementById('start-btn');
     const resetBtn = document.getElementById('reset-btn');
+    const minuteSelect = document.getElementById('minute-select');
+    const secondSelect = document.getElementById('second-select');
 
-    const circumference = 2 * Math.PI * 45; // 円周長さ
+    const circumference = 2 * Math.PI * 45;
     progress.style.strokeDasharray = circumference;
+
+    // プルダウンの選択肢（分: 0~99, 秒: 0~59）を生成
+    for (let i = 0; i <= 99; i++) {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = String(i).padStart(2, '0');
+      if (i === 5) opt.selected = true; // 初期値 5分
+      minuteSelect.appendChild(opt);
+    }
+
+    for (let i = 0; i <= 59; i += 5) { // 秒は5秒刻み（必要に応じて i++ に変更可能）
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = String(i).padStart(2, '0');
+      secondSelect.appendChild(opt);
+    }
 
     function updateDisplay() {
       const minutes = Math.floor(remainingSeconds / 60);
       const seconds = remainingSeconds % 60;
       display.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
       
-      const offset = circumference - (remainingSeconds / totalSeconds) * circumference;
+      const ratio = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
+      const offset = circumference - ratio * circumference;
       progress.style.strokeDashoffset = offset;
     }
+
+    function applySelectedTime() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      const mins = parseInt(minuteSelect.value, 10);
+      const secs = parseInt(secondSelect.value, 10);
+      totalSeconds = (mins * 60) + secs;
+      remainingSeconds = totalSeconds;
+      startBtn.textContent = 'スタート';
+      startBtn.className = 'btn btn-start';
+      updateDisplay();
+    }
+
+    minuteSelect.addEventListener('change', applySelectedTime);
+    secondSelect.addEventListener('change', applySelectedTime);
 
     function playAlarm() {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime); // A5ノート
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
       gain.gain.setValueAtTime(0.1, ctx.currentTime);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -145,13 +224,12 @@
 
     startBtn.addEventListener('click', () => {
       if (timerId) {
-        // 一時停止
         clearInterval(timerId);
         timerId = null;
         startBtn.textContent = '再開';
         startBtn.className = 'btn btn-start';
       } else {
-        // スタート・再開
+        if (remainingSeconds <= 0) return;
         startBtn.textContent = '一時停止';
         startBtn.className = 'btn btn-pause';
         timerId = setInterval(() => {
