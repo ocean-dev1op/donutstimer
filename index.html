@@ -171,11 +171,11 @@
       const opt = document.createElement('option');
       opt.value = i;
       opt.textContent = String(i).padStart(2, '0');
-      if (i === 5) opt.selected = true; // 初期値 5分
+      if (i === 5) opt.selected = true;
       minuteSelect.appendChild(opt);
     }
 
-    for (let i = 0; i <= 59; i += 5) { // 秒は5秒刻み（必要に応じて i++ に変更可能）
+    for (let i = 0; i <= 59; i += 5) {
       const opt = document.createElement('option');
       opt.value = i;
       opt.textContent = String(i).padStart(2, '0');
@@ -209,17 +209,27 @@
     minuteSelect.addEventListener('change', applySelectedTime);
     secondSelect.addEventListener('change', applySelectedTime);
 
+    // タイマーらしい「ピピピッ」音を発音する関数
     function playAlarm() {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      gain.gain.setValueAtTime(0.1, ctx.currentTime);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 1.5);
+      const times = [0, 0.15, 0.3];
+      
+      times.forEach(delay => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1046.50, ctx.currentTime + delay); // C6音
+        
+        gain.gain.setValueAtTime(0.15, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.08);
+        
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + 0.08);
+      });
     }
 
     startBtn.addEventListener('click', () => {
